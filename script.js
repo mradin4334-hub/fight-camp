@@ -5,8 +5,6 @@ function createDefaultProgram() {
 
     
   ];
-  weeks.splice(5);
-  createDefaultProgram();
 
   const sessions = [];
 
