@@ -1,0 +1,180 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FIGHT CAMP | Boxing Training</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="icon" href="images/boxing.jpg">
+</head>
+<body>
+
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="brand-mark">🥊</span>
+      <div>
+        <h2>FIGHT CAMP</h2>
+        <small>TRAINING SYSTEM</small>
+      </div>
+    </div>
+
+    <nav>
+      <button class="nav-btn active" data-page="dashboard">داشبورد</button>
+      <button class="nav-btn" data-page="program">برنامه تمرینی</button>
+      <button class="nav-btn" data-page="settings">تنظیمات برنامه</button>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <span class="status-dot"></span>
+      سیستم تمرین فعال
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">YOUR TRAINING JOURNEY</p>
+        <h1> به کمپ تمرینی خوش اومدی جقی</h1>
+      </div>
+      <div class="top-tag">FIGHT CAMP <span>01</span></div>
+    </header>
+
+    <!-- DASHBOARD -->
+    <section class="page active" id="dashboard">
+      <div class="hero">
+        <div>
+          <p class="eyebrow">DISCIPLINE OVER MOTIVATION</p>
+          <h2>هر جلسه، یک قدم جلوتر.</h2>
+          <p>پیشرفت با استمرار ساخته می‌شه، نه با عجله.</p>
+          <button class="primary-btn" data-go="program">مشاهده برنامه تمرینی</button>
+        </div>
+        <div class="hero-number">FIGHT<br>CAMP<span>.</span></div>
+      </div>
+
+      <div class="stats-grid">
+        <article class="stat-card">
+          <span>کل جلسات</span>
+          <strong id="totalSessions">12</strong>
+          <small>جلسه برنامه‌ریزی‌شده</small>
+        </article>
+        <article class="stat-card">
+          <span>جلسات تکمیل‌شده</span>
+          <strong id="completedSessions">0</strong>
+          <small>جلسات انجام‌شده</small>
+        </article>
+        <article class="stat-card">
+          <span>درصد پیشرفت</span>
+          <strong id="progressPercent">0%</strong>
+          <small>میزان پیشرفت کل</small>
+        </article>
+      </div>
+
+      <section class="panel">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">YOUR PROGRESS</p>
+            <h2>پیشرفت کلی</h2>
+          </div>
+          <span id="progressLabel">0 از 100</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="progressBar"></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">RECENT ACTIVITY</p>
+            <h2>آخرین وضعیت تمرین‌ها</h2>
+          </div>
+        </div>
+        <div id="recentActivity" class="recent-list"></div>
+      </section>
+    </section>
+
+    <!-- PROGRAM -->
+    <section class="page" id="program">
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">YOUR TRAINING PLAN</p>
+          <h2>برنامه تمرینی</h2>
+        </div>
+        <span class="muted" id="programCount">12 جلسه</span>
+      </div>
+
+      <div id="weekTabs" class="week-tabs"></div>
+      <div id="sessionList" class="session-list"></div>
+
+      <div id="sessionDetails" class="panel session-details">
+        <div class="empty-state">برای مشاهده جزئیات، یک جلسه رو انتخاب کن.</div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="page" id="settings">
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">CUSTOMIZE YOUR PLAN</p>
+          <h2>تنظیمات برنامه</h2>
+        </div>
+      </div>
+
+      <div class="panel settings-panel">
+        <h3>ویرایش جلسات</h3>
+        <p class="muted">ابتدا هفته و جلسه موردنظرت رو انتخاب کن.</p>
+
+        <div class="form-grid">
+          <label>
+            هفته
+            <select id="editWeek"></select>
+          </label>
+          <label>
+            جلسه
+            <select id="editSession"></select>
+          </label>
+        </div>
+
+        <div class="divider"></div>
+
+        <label class="field-label" for="sessionTitle">عنوان جلسه</label>
+        <input id="sessionTitle" type="text" placeholder="مثلاً جلسه هوازی">
+
+        <div class="section-heading exercise-heading">
+          <div>
+            <h3>تمرین‌های این جلسه</h3>
+            <p class="muted">نام و توضیحات هر تمرین قابل ویرایش است.</p>
+          </div>
+          <button class="secondary-btn" id="addExerciseBtn">+ افزودن تمرین</button>
+        </div>
+
+        <div id="exerciseEditor" class="exercise-editor"></div>
+
+        <div class="settings-actions">
+          <button class="primary-btn" id="saveSessionBtn">ذخیره تغییرات</button>
+          <button class="danger-btn" id="deleteSessionBtn">حذف این جلسه</button>
+        </div>
+        <p id="settingsMessage" class="message"></p>
+      </div>
+
+      <div class="panel add-session-panel">
+        <h3>ساخت جلسه جدید</h3>
+        <p class="muted">یک جلسه جدید به هفته انتخاب‌شده اضافه کن.</p>
+        <button class="secondary-btn" id="addSessionBtn">+ ساخت جلسه جدید</button>
+      </div>
+
+      <div class="panel">
+        <h3>مدیریت برنامه</h3>
+        <p class="muted">بازگردانی برنامه اولیه، تمام تغییرات برنامه تمرینی رو پاک می‌کنه.</p>
+        <button class="danger-btn" id="resetProgramBtn">بازگردانی برنامه اولیه</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
