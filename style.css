@@ -437,12 +437,14 @@ nav {
 }
 
 input,
-select {
+select, .exercise-description {
   background: #242424;
   border: 1px solid #414141;
   color: white;
   padding: 11px;
   border-radius: 7px;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  font-size: 15px;
   outline: none;
   width: 100%;
 }
