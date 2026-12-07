@@ -6,6 +6,7 @@ function createDefaultProgram() {
     
   ];
 
+
   const sessions = [];
 
   weeks.forEach((week, weekIndex) => {
@@ -305,9 +306,8 @@ function renderSessionDetails() {
 
 function renderSettings() {
   $("#editWeek").innerHTML = program
-    .slice(0, 4)
     .map((week, index) => `<option value="${index}">هفته ${index + 1}</option>`)
-    .join("___");
+    .join("");
 
   editingWeek = Math.min(editingWeek, Math.max(program.length - 1, 0));
   $("#editWeek").value = editingWeek;
@@ -319,7 +319,6 @@ function renderEditSessions() {
   const sessions = program[editingWeek] || [];
 
   $("#editSession").innerHTML = sessions
-    .slice(0, 4)
     .map(
       (session, index) =>
         `<option value="${index}">${escapeHTML(session.title)}</option>`,
