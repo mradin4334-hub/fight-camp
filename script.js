@@ -1,35 +1,5 @@
 const $ = (selector) => document.querySelector(selector);
 
-function createDefaultProgram() {
-  const weeks = [
-
-    
-  ];
-
-
-  const sessions = [];
-
-  weeks.forEach((week, weekIndex) => {
-    const weekSessions = [];
-
-    week.forEach((tasks, sessionIndex) => {
-      weekSessions.push({
-        id: crypto.randomUUID(),
-        title: `جلسه ${sessionIndex + 1}`,
-        tasks: tasks.map(([name, description]) => ({
-          id: crypto.randomUUID(),
-          name,
-          description,
-        })),
-      });
-    });
-
-    sessions.push(weekSessions);
-  });
-
-  return sessions;
-}
-
 const STORAGE_KEY = "fightCampProgram";
 const PROGRESS_KEY = "fightCampProgress";
 
@@ -38,21 +8,27 @@ let progress = loadProgress();
 
 let selectedWeek = 0;
 let selectedSession = 0;
+
 let editingWeek = 0;
 let editingSession = 0;
+
+// ------------------------------
+// STORAGE
+// ------------------------------
 
 function loadProgram() {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    return saved ? JSON.parse(saved) : createDefaultProgram();
+    return saved ? JSON.parse(saved) : [];
   } catch {
-    return createDefaultProgram();
+    return [];
   }
 }
 
 function loadProgress() {
   try {
-    return JSON.parse(localStorage.getItem(PROGRESS_KEY)) || {};
+    const saved = localStorage.getItem(PROGRESS_KEY);
+    return saved ? JSON.parse(saved) : {};
   } catch {
     return {};
   }
@@ -66,22 +42,56 @@ function saveProgress() {
   localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
 }
 
-function getSessionKey(session) {
-  return session.id;
-}
-
-function getSessionProgress(session) {
-  return (
-    progress[getSessionKey(session)] || {
-      completed: [],
-      score: "",
-    }
-  );
-}
+// ------------------------------
+// HELPERS
+// ------------------------------
 
 function getAllSessions() {
   return program.flat();
 }
+
+function getTotalExercises() {
+  return getAllSessions().reduce((total, session) => {
+    return total + session.tasks.length;
+  }, 0);
+}
+
+function getCompletedExercises() {
+  return getAllSessions().reduce((total, session) => {
+    return total + session.tasks.filter((task) => progress[task.id]).length;
+  }, 0);
+}
+
+function getCompletedSessions() {
+  return getAllSessions().filter((session) => {
+    return (
+      session.tasks.length > 0 &&
+      session.tasks.every((task) => progress[task.id])
+    );
+  });
+}
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(
+    /[&<>"']/g,
+    (char) =>
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;",
+      })[char],
+  );
+}
+
+function createId() {
+  return crypto.randomUUID();
+}
+
+// ------------------------------
+// PAGE NAVIGATION
+// ------------------------------
 
 function showPage(pageName) {
   document.querySelectorAll(".page").forEach((page) => {
@@ -92,8 +102,11 @@ function showPage(pageName) {
     button.classList.remove("active");
   });
 
-  $(`#${pageName}`).classList.add("active");
-  $(`.nav-btn[data-page="${pageName}"]`).classList.add("active");
+  const page = document.getElementById(pageName);
+  const navButton = document.querySelector(`.nav-btn[data-page="${pageName}"]`);
+
+  if (page) page.classList.add("active");
+  if (navButton) navButton.classList.add("active");
 
   if (pageName === "dashboard") renderDashboard();
   if (pageName === "program") renderProgram();
@@ -112,67 +125,70 @@ document.querySelectorAll("[data-go]").forEach((button) => {
   });
 });
 
+// ------------------------------
 // DASHBOARD
+// ------------------------------
 
 function renderDashboard() {
   const sessions = getAllSessions();
+  const completed = getCompletedSessions().length;
+
   const total = sessions.length;
 
-  let completed = 0;
-  let completedTasks = 0;
-  let allTasks = 0;
+  const totalExercises = getTotalExercises();
+  const completedExercises = getCompletedExercises();
 
-  sessions.forEach((session) => {
-    const state = getSessionProgress(session);
-
-    allTasks += session.tasks.length;
-    completedTasks += state.completed.length;
-
-    if (
-      session.tasks.length > 0 &&
-      session.tasks.every((task) => state.completed.includes(task.id))
-    ) {
-      completed++;
-    }
-  });
-
-  const percent = allTasks ? Math.round((completedTasks / allTasks) * 100) : 0;
+  const percent =
+    totalExercises === 0
+      ? 0
+      : Math.round((completedExercises / totalExercises) * 100);
 
   $("#totalSessions").textContent = total;
   $("#completedSessions").textContent = completed;
-  $("#progressPercent").textContent = `${percent}%`;
-  $("#progressBar").style.width = `${percent}%`;
-  $("#progressLabel").textContent = `${percent} از 100`;
+  $("#progressPercent").textContent = percent + "%";
 
-  $("#recentActivity").innerHTML =
-    sessions
-      .slice(0,5)
-      .map((session, index) => {
-        const state = getSessionProgress(session);
-        const done = session.tasks.filter((task) =>
-          state.completed.includes(task.id),
-        ).length;
+  $("#progressLabel").textContent =
+    `${completedExercises} از ${totalExercises}`;
 
-        return `
-      <div class="recent-item">
-        <span>${session.title}</span>
-        <span>${done} / ${session.tasks.length} تمرین</span>
-      </div>
-    `;
-      })
-      .join("") || `<p class="muted">هنوز جلسه‌ای ساخته نشده.</p>`;
+  $("#progressBar").style.width = percent + "%";
+
+  $("#recentActivity").innerHTML = sessions.length
+    ? sessions
+        .slice(-5)
+        .reverse()
+        .map((session) => {
+          const done = session.tasks.filter((task) => progress[task.id]).length;
+
+          return `
+          <div class="recent-item">
+            <div>
+              <strong>${escapeHTML(session.title)}</strong>
+              <small>${done} از ${session.tasks.length} تمرین انجام شده</small>
+            </div>
+            <span>${session.tasks.length ? Math.round((done / session.tasks.length) * 100) : 0}%</span>
+          </div>
+        `;
+        })
+        .join("")
+    : `<div class="empty-state">هنوز جلسه‌ای ساخته نشده است.</div>`;
 }
 
-// PROGRAM
+// ------------------------------
+// PROGRAM PAGE
+// ------------------------------
 
 function renderProgram() {
+  if (selectedWeek >= program.length) {
+    selectedWeek = Math.max(program.length - 1, 0);
+  }
+
   $("#programCount").textContent = `${getAllSessions().length} جلسه`;
 
   $("#weekTabs").innerHTML = program
-    .slice(0, 4)
     .map(
       (week, index) => `
-    <button class="week-tab ${index === selectedWeek ? "active" : ""}"
+    <button
+      class="week-tab ${selectedWeek === index ? "active" : ""}"
       data-week="${index}">
       هفته ${index + 1}
     </button>
@@ -180,7 +196,7 @@ function renderProgram() {
     )
     .join("");
 
-  document.querySelectorAll(".week-tab").forEach((button) => {
+  document.querySelectorAll("[data-week]").forEach((button) => {
     button.addEventListener("click", () => {
       selectedWeek = Number(button.dataset.week);
       selectedSession = 0;
@@ -190,25 +206,30 @@ function renderProgram() {
 
   const sessions = program[selectedWeek] || [];
 
-  $("#sessionList").innerHTML =
-    sessions
-      .map((session, index) => {
-        const state = getSessionProgress(session);
-        const done =
-          session.tasks.length > 0 &&
-          session.tasks.every((task) => state.completed.includes(task.id));
+  $("#sessionList").innerHTML = sessions.length
+    ? sessions
+        .map((session, index) => {
+          const done = session.tasks.filter((task) => progress[task.id]).length;
+          const percent = session.tasks.length
+            ? Math.round((done / session.tasks.length) * 100)
+            : 0;
 
-        return `
-      <button class="session-card ${index === selectedSession ? "active" : ""}"
-        data-session="${index}">
-        ${session.title}
-        <small>${done ? "تکمیل شده" : `${state.completed.length} از ${session.tasks.length} تمرین`}</small>
-      </button>
-    `;
-      })
-      .join("") || `<p class="muted">این هفته هنوز جلسه‌ای ندارد.</p>`;
+          return `
+          <button
+            class="session-card ${selectedSession === index ? "active" : ""}"
+            data-session="${index}">
+            <span>${escapeHTML(session.title)}</span>
+            <small>${done}/${session.tasks.length} تمرین</small>
+            <div class="progress-track">
+              <div class="progress-fill" style="width:${percent}%"></div>
+            </div>
+          </button>
+        `;
+        })
+        .join("")
+    : `<div class="empty-state">در این هفته هنوز جلسه‌ای وجود ندارد.</div>`;
 
-  document.querySelectorAll(".session-card").forEach((button) => {
+  document.querySelectorAll("[data-session]").forEach((button) => {
     button.addEventListener("click", () => {
       selectedSession = Number(button.dataset.session);
       renderProgram();
@@ -222,12 +243,13 @@ function renderSessionDetails() {
   const session = program[selectedWeek]?.[selectedSession];
 
   if (!session) {
-    $("#sessionDetails").innerHTML =
-      `<div class="empty-state">جلسه‌ای برای نمایش وجود ندارد.</div>`;
+    $("#sessionDetails").innerHTML = `
+      <div class="empty-state">
+        برای مشاهده جزئیات، یک جلسه رو انتخاب کن.
+      </div>
+    `;
     return;
   }
-
-  const state = getSessionProgress(session);
 
   $("#sessionDetails").innerHTML = `
     <div class="section-heading">
@@ -235,82 +257,73 @@ function renderSessionDetails() {
         <p class="eyebrow">TRAINING SESSION</p>
         <h2>${escapeHTML(session.title)}</h2>
       </div>
-      <span>${state.completed.length} / ${session.tasks.length}</span>
+      <span>${session.tasks.length} تمرین</span>
     </div>
 
     <div class="task-list">
-      ${session.tasks
-        .map((task) => {
-          const checked = state.completed.includes(task.id);
-
-          return `
-          <label class="task-item ${checked ? "done" : ""}">
-            <input type="checkbox"
-              data-task="${task.id}"
-              ${checked ? "checked" : ""}>
-            <span>
-              <strong class="task-name">${escapeHTML(task.name)}</strong>
-              <small class="muted">${escapeHTML(task.description)}</small>
-            </span>
-          </label>
-        `;
-        })
-        .join("")}
-    </div>
-
-    <div class="score-area">
-      <label for="sessionScore">امتیاز این جلسه از ۱۰:</label>
-      <input id="sessionScore" type="number" min="0" max="10"
-        value="${state.score}" placeholder="مثلاً ۸">
-      <button class="primary-btn" id="saveScoreBtn">ثبت امتیاز</button>
+      ${
+        session.tasks.length
+          ? session.tasks
+              .map(
+                (task) => `
+        <label class="task-item">
+          <input
+            type="checkbox"
+            data-task="${task.id}"
+            ${progress[task.id] ? "checked" : ""}
+          >
+          <div>
+            <strong>${escapeHTML(task.name)}</strong>
+            <p>${escapeHTML(task.description)}</p>
+          </div>
+        </label>
+      `,
+              )
+              .join("")
+          : `
+        <div class="empty-state">این جلسه هنوز تمرینی ندارد.</div>
+      `
+      }
     </div>
   `;
 
-  document.querySelectorAll("[data-task]").forEach((checkbox) => {
-    checkbox.addEventListener("change", () => {
-      const taskId = checkbox.dataset.task;
-      const current = getSessionProgress(session);
+  document.querySelectorAll("[data-task]").forEach((input) => {
+    input.addEventListener("change", () => {
+      const taskId = input.dataset.task;
 
-      if (checkbox.checked) {
-        if (!current.completed.includes(taskId)) {
-          current.completed.push(taskId);
-        }
+      if (input.checked) {
+        progress[taskId] = true;
       } else {
-        current.completed = current.completed.filter((id) => id !== taskId);
+        delete progress[taskId];
       }
 
-      progress[getSessionKey(session)] = current;
       saveProgress();
       renderProgram();
       renderDashboard();
     });
   });
-
-  $("#saveScoreBtn").addEventListener("click", () => {
-    const score = $("#sessionScore").value;
-
-    if (score === "" || Number(score) < 0 || Number(score) > 10) {
-      alert("امتیاز باید عددی بین ۰ تا ۱۰ باشد.");
-      return;
-    }
-
-    state.score = Number(score);
-    progress[getSessionKey(session)] = state;
-    saveProgress();
-    alert("امتیاز ذخیره شد.");
-    renderDashboard();
-  });
 }
 
+// ------------------------------
 // SETTINGS
+// ------------------------------
 
 function renderSettings() {
   $("#editWeek").innerHTML = program
-    .map((week, index) => `<option value="${index}">هفته ${index + 1}</option>`)
+    .map(
+      (week, index) => `
+    <option value="${index}">هفته ${index + 1}</option>
+  `,
+    )
     .join("");
 
-  editingWeek = Math.min(editingWeek, Math.max(program.length - 1, 0));
-  $("#editWeek").value = editingWeek;
+  if (!program.length) {
+    editingWeek = 0;
+  } else {
+    editingWeek = Math.min(editingWeek, program.length - 1);
+  }
+
+  $("#editWeek").value = program.length ? editingWeek : "";
 
   renderEditSessions();
 }
@@ -320,12 +333,20 @@ function renderEditSessions() {
 
   $("#editSession").innerHTML = sessions
     .map(
-      (session, index) =>
-        `<option value="${index}">${escapeHTML(session.title)}</option>`,
+      (session, index) => `
+    <option value="${index}">
+      ${escapeHTML(session.title)}
+    </option>
+  `,
     )
     .join("");
 
-  editingSession = Math.min(editingSession, Math.max(sessions.length - 1, 0));
+  if (!sessions.length) {
+    editingSession = 0;
+  } else {
+    editingSession = Math.min(editingSession, sessions.length - 1);
+  }
+
   $("#editSession").value = sessions.length ? editingSession : "";
 
   renderExerciseEditor();
@@ -336,43 +357,60 @@ function renderExerciseEditor() {
 
   $("#sessionTitle").value = session?.title || "";
 
-  if (!session) {
-    $("#exerciseEditor").innerHTML =
-      `<p class="muted">برای این هفته جلسه‌ای وجود ندارد. یک جلسه جدید بساز.</p>`;
-    return;
-  }
+  $("#exerciseEditor").innerHTML = session?.tasks.length
+    ? session.tasks
+        .map(
+          (task, index) => `
+        <div class="exercise-item" data-exercise="${index}">
+          <label>
+            نام تمرین
+            <input
+              type="text"
+              class="exercise-name"
+              value="${escapeHTML(task.name)}"
+            >
+          </label>
 
-  $("#exerciseEditor").innerHTML =
-    session.tasks
-      .map(
-        (task, index) => `
-    <div class="exercise-row" data-exercise="${task.id}">
-      <input class="exercise-name" type="text"
-        value="${escapeAttribute(task.name)}"
-        placeholder="نام تمرین">
-      <input class="exercise-description" type="text"
-        value="${escapeAttribute(task.description)}"
-        placeholder="توضیحات تمرین">
-      <button class="remove-exercise" data-remove="${task.id}">حذف</button>
-    </div>
-  `,
-      )
-      .join("") || `<p class="muted">هنوز تمرینی اضافه نشده.</p>`;
+          <label>
+            توضیحات
+            <textarea class="exercise-description">${escapeHTML(task.description)}</textarea>
+          </label>
 
-  document.querySelectorAll("[data-remove]").forEach((button) => {
+          <button
+            class="danger-btn delete-exercise"
+            data-index="${index}">
+            حذف تمرین
+          </button>
+        </div>
+      `,
+        )
+        .join("")
+    : `<div class="empty-state">هنوز تمرینی اضافه نشده است.</div>`;
+
+  document.querySelectorAll(".delete-exercise").forEach((button) => {
     button.addEventListener("click", () => {
-      const taskId = button.dataset.remove;
-      session.tasks = session.tasks.filter((task) => task.id !== taskId);
+      const session = program[editingWeek]?.[editingSession];
+      if (!session) return;
 
-      const state = getSessionProgress(session);
-      state.completed = state.completed.filter((id) => id !== taskId);
-      progress[session.id] = state;
+      const index = Number(button.dataset.index);
+      const task = session.tasks[index];
+
+      if (task) delete progress[task.id];
+
+      session.tasks.splice(index, 1);
+
       saveProgress();
-
+      saveProgram();
       renderExerciseEditor();
+      renderDashboard();
+      renderProgram();
     });
   });
 }
+
+// ------------------------------
+// SELECT EVENTS
+// ------------------------------
 
 $("#editWeek").addEventListener("change", () => {
   editingWeek = Number($("#editWeek").value);
@@ -385,104 +423,50 @@ $("#editSession").addEventListener("change", () => {
   renderExerciseEditor();
 });
 
-$("#addExerciseBtn").addEventListener("click", () => {
-  const session = program[editingWeek]?.[editingSession];
+// ------------------------------
+// ADD WEEK
+// ------------------------------
 
-  if (!session) {
-    alert("ابتدا یک جلسه بساز.");
-    return;
-  }
+function addWeek() {
+  program.push([]);
 
-  session.tasks.push({
-    id: crypto.randomUUID(),
-    name: "تمرین جدید",
-    description: "توضیحات تمرین",
-  });
+  editingWeek = program.length - 1;
+  selectedWeek = editingWeek;
 
-  renderExerciseEditor();
-});
-
-$("#saveSessionBtn").addEventListener("click", () => {
-  const session = program[editingWeek]?.[editingSession];
-
-  if (!session) return;
-
-  session.title = $("#sessionTitle").value.trim() || "جلسه جدید";
-
-  document.querySelectorAll(".exercise-row").forEach((row) => {
-    const task = session.tasks.find((item) => item.id === row.dataset.exercise);
-
-    if (!task) return;
-
-    task.name = row.querySelector(".exercise-name").value.trim();
-    task.description = row.querySelector(".exercise-description").value.trim();
-  });
+  editingSession = 0;
+  selectedSession = 0;
 
   saveProgram();
 
-  $("#settingsMessage").textContent = "تغییرات با موفقیت ذخیره شد.";
-  renderEditSessions();
+  renderSettings();
   renderProgram();
   renderDashboard();
-});
 
-$("#addSessionBtn").addEventListener("click", () => {
+  $("#settingsMessage").textContent = "هفته جدید ساخته شد.";
+}
+
+// ------------------------------
+// DELETE WEEK
+// ------------------------------
+
+function deleteWeek() {
   if (!program[editingWeek]) return;
 
-    if (program[editingWeek].length >= 5) {
-    alert("بسته داش.5 جلسه تمرین کردی.برو یکم جق بزن مرد");
-    return;
-  }
+  if (!confirm("این هفته و تمام جلسات آن حذف شوند؟")) return;
 
-  const newSession = {
-    id: crypto.randomUUID(),
-    title: `جلسه ${program[editingWeek].length + 1}`,
-    tasks: [],
-  };
+  program[editingWeek].forEach((session) => {
+    session.tasks.forEach((task) => {
+      delete progress[task.id];
+    });
+  });
 
-  program[editingWeek].push(newSession);
-  editingSession = program[editingWeek].length - 1;
+  program.splice(editingWeek, 1);
 
-  saveProgram();
-  renderEditSessions();
-  renderProgram();
-  renderDashboard();
-
-  $("#settingsMessage").textContent = "جلسه جدید ساخته شد.";
-});
-
-$("#deleteSessionBtn").addEventListener("click", () => {
-  const session = program[editingWeek]?.[editingSession];
-
-  if (!session) return;
-
-  if (!confirm("این جلسه حذف شود؟")) return;
-
-  delete progress[session.id];
-  program[editingWeek].splice(editingSession, 1);
+  editingWeek = Math.min(editingWeek, Math.max(program.length - 1, 0));
+  selectedWeek = editingWeek;
 
   editingSession = 0;
-  saveProgram();
-  saveProgress();
-
-  renderEditSessions();
-  renderProgram();
-  renderDashboard();
-
-  $("#settingsMessage").textContent = "جلسه حذف شد.";
-});
-
-$("#resetProgramBtn").addEventListener("click", () => {
-  if (!confirm("برنامه به حالت اولیه برگردد؟ پیشرفت تمرین‌ها هم پاک می‌شود.")) {
-    return;
-  }
-
-  program = createDefaultProgram();
-  progress = {};
-  selectedWeek = 0;
   selectedSession = 0;
-  editingWeek = 0;
-  editingSession = 0;
 
   saveProgram();
   saveProgress();
@@ -491,30 +475,164 @@ $("#resetProgramBtn").addEventListener("click", () => {
   renderProgram();
   renderDashboard();
 
-  $("#settingsMessage").textContent = "برنامه اولیه بازگردانی شد.";
+  $("#settingsMessage").textContent = "هفته حذف شد.";
+}
+
+// ------------------------------
+// ADD SESSION
+// ------------------------------
+
+$("#addSessionBtn").addEventListener("click", () => {
+  if (!program[editingWeek]) {
+    $("#settingsMessage").textContent = "ابتدا یک هفته بساز.";
+    return;
+  }
+
+  if (program[editingWeek].length >= 5) {
+    alert("داش بسته 5 جلسه این هفته تمرین کردی.برو یکم جق بزن");
+    return;
+  }
+
+  const newSession = {
+    id: createId(),
+    title: `جلسه ${program[editingWeek].length + 1}`,
+    tasks: [],
+  };
+
+  program[editingWeek].push(newSession);
+
+  editingSession = program[editingWeek].length - 1;
+  selectedWeek = editingWeek;
+  selectedSession = editingSession;
+
+  saveProgram();
+
+  renderSettings();
+  renderProgram();
+  renderDashboard();
+
+  $("#settingsMessage").textContent = "جلسه جدید ساخته شد.";
 });
 
-// SECURITY HELPERS
+// ------------------------------
+// DELETE SESSION
+// ------------------------------
 
-function escapeHTML(value) {
-  return String(value).replace(
-    /[&<>"']/g,
-    (char) =>
-      ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#039;",
-      })[char],
-  );
-}
+$("#deleteSessionBtn").addEventListener("click", () => {
+  const session = program[editingWeek]?.[editingSession];
 
-function escapeAttribute(value) {
-  return escapeHTML(value);
-}
+  if (!session) return;
 
-// START
+  if (!confirm("این جلسه حذف شود؟")) return;
+
+  session.tasks.forEach((task) => {
+    delete progress[task.id];
+  });
+
+  program[editingWeek].splice(editingSession, 1);
+
+  editingSession = 0;
+  selectedWeek = editingWeek;
+  selectedSession = 0;
+
+  saveProgram();
+  saveProgress();
+
+  renderSettings();
+  renderProgram();
+  renderDashboard();
+
+  $("#settingsMessage").textContent = "جلسه حذف شد.";
+});
+
+// ------------------------------
+// ADD EXERCISE
+// ------------------------------
+
+$("#addExerciseBtn").addEventListener("click", () => {
+  const session = program[editingWeek]?.[editingSession];
+
+  if (!session) {
+    $("#settingsMessage").textContent = "ابتدا یک جلسه بساز.";
+    return;
+  }
+
+  session.tasks.push({
+    id: createId(),
+    name: "تمرین جدید",
+    description: "",
+  });
+
+  saveProgram();
+  renderExerciseEditor();
+  renderProgram();
+  renderDashboard();
+});
+
+// ------------------------------
+// SAVE SESSION
+// ------------------------------
+
+$("#saveSessionBtn").addEventListener("click", () => {
+  const session = program[editingWeek]?.[editingSession];
+
+  if (!session) {
+    $("#settingsMessage").textContent = "جلسه‌ای برای ذخیره وجود ندارد.";
+    return;
+  }
+
+  session.title = $("#sessionTitle").value.trim() || "جلسه بدون عنوان";
+
+  const exerciseItems = document.querySelectorAll(".exercise-item");
+
+  exerciseItems.forEach((item, index) => {
+    const task = session.tasks[index];
+    if (!task) return;
+
+    task.name = item.querySelector(".exercise-name").value.trim();
+    task.description = item.querySelector(".exercise-description").value.trim();
+  });
+
+  saveProgram();
+
+  renderSettings();
+  renderProgram();
+  renderDashboard();
+
+  $("#settingsMessage").textContent = "تغییرات با موفقیت ذخیره شد.";
+});
+
+// ------------------------------
+// RESET PROGRAM
+// ------------------------------
+
+$("#resetProgramBtn").addEventListener("click", () => {
+  if (!confirm("تمام هفته‌ها، جلسات و پیشرفت‌ها حذف شوند؟")) return;
+
+  program = [];
+  progress = {};
+
+  selectedWeek = 0;
+  selectedSession = 0;
+  editingWeek = 0;
+  editingSession = 0;
+
+  saveProgram();
+  saveProgress();
+
+  renderDashboard();
+  renderProgram();
+  renderSettings();
+
+  $("#settingsMessage").textContent = "برنامه پاک شد.";
+});
+
+$("#addWeekBtn").addEventListener("click", addWeek);
+$("#deleteWeekBtn").addEventListener("click", deleteWeek);
+
+// ------------------------------
+// INITIAL RENDER
+// ------------------------------
 
 renderDashboard();
 renderProgram();
